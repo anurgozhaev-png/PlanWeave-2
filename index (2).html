@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PlanWeave — согласование встреч</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7280;--acc:#14866d;--line:#e3e6ec}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--ink:#e8ebf0;--mute:#98a1b0;--acc:#2fb394;--line:#2a3040}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:22px 16px 8px;text-align:center;font-weight:700;font-size:24px;color:var(--acc)}
+main{max-width:680px;margin:0 auto;padding:0 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+h2{margin:0 0 10px;font-size:20px}h3{font-size:17px;margin:18px 0 8px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+button,.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost,.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>div{flex:1 1 180px}
+.muted{color:var(--mute);font-size:14px}
+.tag{display:inline-block;background:var(--line);border-radius:99px;padding:2px 10px;font-size:13px;margin-left:6px}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:4px}.bar>i{display:block;height:100%;background:var(--acc)}
+.opt{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;color:var(--ink);font-size:15px}
+.opt input{width:auto}
+.poll{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg)}
+.pv{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;background:var(--card);color:var(--ink);font-size:15px}
+.pv input{width:auto}
+.pv b{margin-left:auto;font-weight:600}
+.ring{width:18px;height:18px;border:2px solid var(--acc);border-radius:50%;flex:0 0 18px}
+.hidden{display:none!important}
+footer{text-align:center;color:var(--mute);font-size:13px;margin-top:30px}
+</style>
+</head>
+<body>
+<header>PlanWeave<div class="muted" style="font-weight:400;font-size:14px">Согласуем встречу в WhatsApp</div></header>
+<main>
+
+<section id="create" class="card">
+  <h2>Новое мероприятие</h2>
+  <label>Название</label><input id="t">
+  <label>Цель встречи</label><input id="g">
+  <label>Возможные даты (через запятую, ГГГГ-ММ-ДД)</label><input id="d" placeholder="2026-12-07, 2026-12-08">
+  <div class="row">
+    <div><label>С какого времени</label><input id="tf" type="time" value="00:00"></div>
+    <div><label>До какого времени</label><input id="tt" type="time" value="23:59"></div>
+    <div><label>Шаг, мин.</label><input id="st" type="number" value="60" min="15" step="15"></div>
+  </div>
+  <div class="row">
+    <div><label>Длительность, мин.</label><input id="n" type="number" value="60" min="15" step="15"></div>
+    <div><label>Срок ответа</label><input id="dl" type="datetime-local"></div>
+  </div>
+  <label>Место или онлайн</label><input id="p" placeholder="Алматы, школа, или ссылка">
+  <label>Бюджет на человека (необязательно)</label><input id="b">
+  <label>Обязательные условия (необязательно)</label><input id="must">
+  <label>Ваше имя</label><input id="og">
+  <label>Ваш WhatsApp (с кодом страны, например 77476476262)</label><input id="op" placeholder="77476476262">
+  <label>Адрес опубликованного сайта (нужен, если открыто с компьютера)</label><input id="base" placeholder="https://ваш-сайт.example/index.html">
+  <label>Участники: имя, номер; по одному в строке</label>
+  <textarea id="ps" rows="4" placeholder="Айгерим, 77010000001"></textarea>
+  <p><button id="mk">Сохранить и подготовить опрос</button></p>
+  <p id="err" class="muted"></p>
+</section>
+
+<section id="share" class="card hidden">
+  <h2>Опрос готов</h2>
+  <div class="poll">
+    <div style="font-weight:700;font-size:17px" id="pollq"></div>
+    <div class="muted" id="pollmeta" style="margin:4px 0 8px"></div>
+    <div id="pollopts"></div>
+  </div>
+  <h3>Рассылка</h3>
+  <p class="muted">Первый чат откроется сразу после «Отправить всем». Следующие открываются кнопкой «Открыть следующий чат», по одному нажатию на каждого. Если текст слишком длинный для ссылки WhatsApp, он копируется в буфер, и его нужно вставить в чат вручную.</p>
+  <p><button id="sendall">Отправить всем</button> <button id="sendnext" class="ghost hidden">Открыть следующий чат</button> <button id="dashbtn" class="ghost">Панель организатора</button></p>
+  <div id="sendlist"></div>
+</section>
+
+<section id="join" class="card hidden">
+  <h2 id="jt"></h2>
+  <p class="muted" id="jinfo"></p>
+  <label>Ваше имя</label><input id="jname">
+  <label>Телефон</label><input id="jph" placeholder="77010000001">
+  <label>Когда вам удобно (выберите варианты)</label>
+  <div id="jpoll"></div>
+  <p class="muted" id="jtz"></p>
+  <label>Максимальный бюджет (необязательно)</label><input id="jb" type="number" min="0">
+  <label>Вид мероприятия</label>
+  <div>
+    <label class="opt"><input type="checkbox" class="pc" value="В городе"> В городе</label>
+    <label class="opt"><input type="checkbox" class="pc" value="За городом"> За городом</label>
+    <label class="opt"><input type="checkbox" class="pc" value="Онлайн"> Онлайн</label>
+    <label class="opt"><input type="checkbox" class="pc" value="Другое"> Другое</label>
+  </div>
+  <label>«Другое»: свои пожелания</label><textarea id="joth" rows="2"></textarea>
+  <label>Ваш вариант места (необязательно)</label><input id="jpl">
+  <label>Дополнительные ограничения</label><textarea id="jlim" rows="2"></textarea>
+  <p><button id="js">Отправить ответ</button></p>
+  <div id="outwrap" class="hidden">
+    <p class="muted">Ответ готов. Нажмите кнопку, чтобы отправить его организатору в WhatsApp.</p>
+    <p><a id="owa" class="btn" target="_blank">Отправить организатору</a></p>
+  </div>
+  <p><a id="jchat" class="btn ghost" target="_blank">Написать организатору</a></p>
+</section>
+
+<section id="dash" class="card hidden">
+  <h2 id="dt"></h2>
+  <div id="dstat"></div>
+  <div id="best" style="margin-top:12px"></div>
+  <ul id="alts" class="muted"></ul>
+  <h3>Голоса по вариантам</h3>
+  <div id="tally"></div>
+  <h3>Добавить ответ участника</h3>
+  <p class="muted">Ответ приходит в WhatsApp строкой, которая начинается с PW1:. Вставьте её сюда целиком, и результат пересчитается сам.</p>
+  <textarea id="pin" rows="3"></textarea>
+  <p><button id="paste">Добавить ответ</button> <span id="perr" class="muted"></span></p>
+  <h3>Сообщения участникам</h3>
+  <div id="sends"></div>
+</section>
+
+<footer>Основатели проекта: Нургожаев Азамат Серикович, Дамир Жамиля Жандоскызы</footer>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const DAY=1440,STEP=15,MAX_URL=1500;
+/* Адрес сайта на GitHub Pages. Замените USERNAME и REPO на свои, например https://ivan.github.io/planweave/ */
+const SITE_URL='https://USERNAME.github.io/REPO/';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const unb64=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
+const myOff=()=>-new Date().getTimezoneOffset();
+const pad=n=>String(n).padStart(2,'0');
+const dayMin=d=>Date.parse(d+'T00:00:00Z')/60000;
+const toMin=v=>{const[h,m]=String(v||'00:00').split(':').map(Number);return h*60+m};
+const digits=s=>String(s||'').replace(/\D/g,'');
+const normPhone=s=>{let d=digits(s);if(d.length===11&&d[0]==='8')d='7'+d.slice(1);return d};
+const isPhone=d=>/^\d{11,15}$/.test(d);
+const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+const utc=o=>'UTC'+(o>=0?'+':'-')+Math.floor(Math.abs(o)/60)+(Math.abs(o)%60?':'+pad(Math.abs(o)%60):'');
+const localOf=(s,o)=>{const x=new Date((s+o)*60000);return{k:x.toISOString().slice(0,10),m:x.getUTCHours()*60+x.getUTCMinutes()}};
+const fmt=(s,o)=>new Date((s+o)*60000).toLocaleString('ru-RU',{timeZone:'UTC',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const fits=(r,s,dur)=>{const L=localOf(s,r.o);return(r.iv[L.k]||[]).some(([a,b])=>a<=L.m&&L.m+dur<=b)};
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const load=id=>LS.get('pw:'+id,[]);
+let CUR=null;
+
+const timesOf=ev=>{const a=[];for(let m=toMin(ev.tf);m<=toMin(ev.tt);m+=ev.st)a.push(pad(Math.floor(m/60))+':'+pad(m%60));return a};
+const opts=ev=>{const out=[],ts=timesOf(ev);for(const d of ev.d)for(const t of ts)out.push({k:d+' '+t,d,t,s:dayMin(d)+toMin(t)-ev.o});return out.slice(0,400)};
+const pubOf=ev=>({id:ev.id,t:ev.t,g:ev.g,d:ev.d,tf:ev.tf,tt:ev.tt,st:ev.st,n:ev.n,p:ev.p,b:ev.b,must:ev.must,dl:ev.dl,og:ev.og,op:ev.op,o:ev.o,ps:ev.ps.map(p=>({n:p.n}))});
+const linkOf=ev=>(ev.base||location.href.split('#')[0])+'#e='+b64(pubOf(ev));
+const invite=(ev,link)=>`${ev.t}\nЦель: ${ev.g}\nДлительность: ${ev.n} мин.\nМесто: ${ev.p||'онлайн'}${ev.b?'\nБюджет: '+ev.b:''}${ev.dl?'\nОтветьте до: '+ev.dl.replace('T',' '):''}\n\nОтметьте удобное время: ${link}`;
+const waUrl=(phone,txt)=>`https://wa.me/${digits(phone)}?text=${encodeURIComponent(txt)}`;
+
+/* Открывает чат с текстом. Если текст не помещается в ссылку WhatsApp, копирует его и открывает чат без текста. */
+function openChat(phone,txt){
+  const d=digits(phone); if(!d) return;
+  if(!isPhone(d)){alert('Номер '+d+' указан неверно. Нужны 11 цифр с кодом страны, например 77476476262. Исправьте номер участника.');return}
+  const url=waUrl(d,txt);
+  if(url.length<=MAX_URL){ window.open(url,'_blank'); return; }
+  navigator.clipboard?.writeText(txt).catch(()=>{});
+  window.open(`https://wa.me/${d}`,'_blank');
+  alert('Текст приглашения длинный для автоматической вставки. Он скопирован: вставьте его в чат (Ctrl+V или долгое нажатие).');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-ph]');
+  if(b) openChat(b.dataset.ph,b.dataset.txt);
+});
+
+function mode(m){
+  $('#create').classList.toggle('hidden',m!=='org');
+  $('#share').classList.toggle('hidden',m!=='org'||!CUR);
+  $('#join').classList.toggle('hidden',m!=='join');
+  $('#dash').classList.toggle('hidden',m!=='dash');
+}
+
+function solve(ev,rs){
+  const c=[];
+  for(const d of ev.d) for(let m=0;m+ev.n<=DAY;m+=STEP){
+    const s=dayMin(d)+m-ev.o;
+    const ok=rs.filter(r=>fits(r,s,ev.n)).map(r=>r.n);
+    c.push({s,c:ok.length,ok});
+  }
+  c.sort((a,b)=>b.c-a.c||a.s-b.s);
+  const best=c[0];
+  if(!best||best.c===0) return{best:null,alts:[]};
+  const alts=[];
+  for(const x of c){
+    if(alts.length===2||x.c===0) break;
+    if(Math.abs(x.s-best.s)<ev.n) continue;
+    if(alts.some(y=>Math.abs(y.s-x.s)<ev.n)) continue;
+    alts.push(x);
+  }
+  return{best,alts};
+}
+
+function renderShare(){
+  const os=opts(CUR);
+  $('#pollq').textContent=CUR.t;
+  $('#pollmeta').textContent=`Можно выбрать несколько вариантов · время ${utc(CUR.o)} (организатора)${CUR.dl?' · ответить до '+CUR.dl.replace('T',' '):''}`;
+  $('#pollopts').innerHTML=os.map(o=>`<div class="pv"><span class="ring"></span><span>${esc(o.d)}</span><b>${esc(o.t)}</b></div>`).join('');
+  const txt=invite(CUR,linkOf(CUR));
+  $('#sendlist').innerHTML=CUR.ps.map(p=>{
+    const ph=digits(p.ph);
+    return `<div class="row" style="margin:8px 0"><div>${esc(p.n)}</div>${ph?`<button class="ghost" data-ph="${esc(ph)}" data-txt="${esc(txt)}">Отправить</button>`:'<span class="muted">нет номера</span>'}</div>`;
+  }).join('');
+}
+
+$('#mk').onclick=()=>{
+  const dates=$('#d').value.split(',').map(s=>s.trim()).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s));
+  const tf=$('#tf').value||'00:00', tt=$('#tt').value||'23:59', st=+$('#st').value;
+  const n=+$('#n').value;
+  const ps=$('#ps').value.split('\n').map(l=>{const[nm,...r]=l.split(',');return{n:(nm||'').trim(),ph:r.join(',').trim()}}).filter(p=>p.n);
+  if(!$('#t').value.trim()||!dates.length||!(st>=15)||toMin(tf)>toMin(tt)||!(n>=15)||!ps.length){$('#err').textContent='Заполните название, даты, диапазон времени, шаг, длительность и список участников.';return}
+  const ev={id:Math.random().toString(36).slice(2,9),t:$('#t').value.trim(),g:$('#g').value.trim(),d:[...new Set(dates)].sort(),tf,tt,st,n,
+    p:$('#p').value.trim(),b:$('#b').value.trim(),must:$('#must').value.trim(),dl:$('#dl').value,
+    og:$('#og').value.trim(),op:normPhone($('#op').value),o:myOff(),ps:ps.map(p=>({n:p.n,ph:normPhone(p.ph)})),
+    base:$('#base').value.trim()||(SITE_URL.includes('USERNAME')?'':SITE_URL)||(location.protocol.startsWith('http')?location.href.split('#')[0]:'')};
+  if(!/^https?:\/\//.test(ev.base)){$('#err').textContent='Укажите адрес опубликованного сайта, который начинается с https://, например https://ваш-сайт.example/index.html. Адрес file:// участники открыть не смогут.';return}
+  if(!isPhone(ev.op)){$('#err').textContent='Номер организатора указан неверно. Нужны 11 цифр с кодом страны, например 77476476262.';return}
+  const bad=ps.filter(p=>p.ph&&!isPhone(normPhone(p.ph)));
+  if(bad.length){$('#err').textContent='Неверный номер у участника: '+bad.map(p=>p.n).join(', ')+'. Нужны 11 цифр с кодом страны, например 77010000001.';return}
+  $('#err').textContent='';
+  LS.set('pwe:'+ev.id,ev);
+  CUR=ev;
+  renderShare();
+  mode('org');
+  history.replaceState(null,'','#o='+ev.id);
+};
+
+let QUEUE=[],QI=0;
+function openNext(){
+  const b=$('#sendnext');
+  if(QI<QUEUE.length){ const q=QUEUE[QI]; QI++; openChat(q.ph,q.txt); }
+  b.textContent=QI<QUEUE.length?`Открыть следующий чат (${QI+1} из ${QUEUE.length})`:'Все чаты открыты';
+  b.disabled=QI>=QUEUE.length;
+}
+$('#sendall').onclick=()=>{
+  const txt=invite(CUR,linkOf(CUR));
+  QUEUE=CUR.ps.filter(p=>digits(p.ph)).map(p=>({ph:digits(p.ph),txt}));
+  QI=0;
+  $('#sendnext').classList.remove('hidden');
+  openNext();
+};
+$('#sendnext').onclick=openNext;
+$('#dashbtn').onclick=()=>{location.hash='o='+CUR.id};
+
+function setupJoin(pub){
+  $('#jt').textContent=pub.t;
+  $('#jinfo').textContent=[pub.g,pub.n+' мин.',pub.p||'онлайн',pub.b?'бюджет '+pub.b:'',pub.must?'условие: '+pub.must:''].filter(Boolean).join(' · ');
+  $('#jpoll').innerHTML=opts(pub).map((o,i)=>`<label class="pv"><input type="checkbox" class="pc2" value="${i}"><span>${esc(o.d)}</span><b>${esc(o.t)}</b></label>`).join('');
+  $('#jtz').textContent=`Время указано по часовому поясу организатора (${utc(pub.o)}). Ваш пояс учтётся автоматически.`;
+  $('#outwrap').classList.add('hidden');
+  $('#jchat').href=waUrl(pub.op,'Здравствуйте! Я хочу назначить встречу');
+  $('#js').onclick=()=>submit(pub);
+}
+function submit(pub){
+  const name=$('#jname').value.trim();
+  if(!name) return alert('Введите имя');
+  const os=opts(pub);
+  const chosen=[...document.querySelectorAll('.pc2:checked')].map(x=>os[+x.value]);
+  if(!chosen.length) return alert('Отметьте хотя бы один вариант');
+  const iv={};
+  chosen.forEach(o=>{const L=localOf(o.s,myOff());(iv[L.k]=iv[L.k]||[]).push([L.m,L.m+pub.n])});
+  const r={e:pub.id,n:name,ph:normPhone($('#jph').value),o:myOff(),ch:chosen.map(o=>o.k),iv,b:$('#jb').value,
+    pr:[...document.querySelectorAll('.pc:checked')].map(x=>x.value),
+    oth:$('#joth').value.trim(),pl:$('#jpl').value.trim(),lim:$('#jlim').value.trim()};
+  const code='PW1:'+b64(r);
+  $('#owa').href=waUrl(pub.op,'Мой ответ PlanWeave:\n'+code);
+  $('#outwrap').classList.remove('hidden');
+}
+
+function renderDash(){
+  const ev=CUR, rs=load(ev.id), res=solve(ev,rs), best=res.best, os=opts(ev);
+  const isIn=(p,list)=>list.some(n=>same(n,p.n));
+  const pend=ev.ps.filter(p=>!rs.some(r=>same(r.n,p.n)));
+  const pct=best?Math.round(best.c/ev.ps.length*100):0;
+  $('#dt').textContent=ev.t;
+  $('#dstat').innerHTML=`Всего: ${ev.ps.length} · ответили: ${rs.length} · ждём: ${pend.length} · подходит: ${best?best.c:0} из ${ev.ps.length}<div class="bar"><i style="width:${pct}%"></i></div>`;
+  $('#best').innerHTML=best&&best.c
+    ?`<p><b>Лучший вариант:</b> ${esc(fmt(best.s,ev.o))} (${utc(ev.o)}, время организатора)</p>
+      <p class="muted">Подходит: ${esc(best.ok.join(', '))}</p>
+      <p class="muted">Может не подойти: ${esc(ev.ps.filter(p=>!isIn(p,best.ok)).map(p=>p.n).join(', '))||'никому'}</p>`
+    :'<p>Совпадений пока нет. Результат обновится после каждого нового ответа.</p>';
+  $('#alts').innerHTML=res.alts.map(x=>`<li>${esc(fmt(x.s,ev.o))}: подходит ${x.c}</li>`).join('');
+  $('#tally').innerHTML=os.map(o=>{
+    const c=rs.filter(r=>(r.ch||[]).includes(o.k)).length;
+    const w=rs.length?Math.round(c/rs.length*100):0;
+    return `<div style="margin:6px 0"><div>${esc(o.d)} ${esc(o.t)} <b>${c}</b></div><div class="bar"><i style="width:${w}%"></i></div></div>`;
+  }).join('');
+  const link=linkOf(ev);
+  const rows=ev.ps.map(p=>{
+    const r=rs.find(x=>same(x.n,p.n));
+    let txt;
+    if(!r) txt=invite(ev,link);
+    else if(best) txt=`${ev.t}\nДата и время: ${fmt(best.s,r.o)} (ваш часовой пояс)\nДлительность: ${ev.n} мин.\nМесто: ${ev.p||'онлайн'}\nЦель: ${ev.g}\nОрганизатор: ${ev.og}\nПодходит участников: ${best.c} из ${ev.ps.length}`;
+    else txt='Спасибо, ваш ответ получен. Совпадение пока не найдено, сообщим, когда появится вариант.';
+    const ph=digits(p.ph);
+    return `<div class="row" style="margin:8px 0"><div>${esc(p.n)}${r?'<span class="tag">ответил</span>':'<span class="tag">ждём</span>'}</div>${ph?`<button class="ghost" data-ph="${esc(ph)}" data-txt="${esc(txt)}">Отправить</button>`:'<span class="muted">нет номера</span>'}</div>`;
+  }).join('');
+  const places=rs.filter(r=>r.pl).map(r=>`${esc(r.n)}: ${esc(r.pl)}`).join('<br>');
+  $('#sends').innerHTML=rows+(places?`<h3>Предложения места</h3><p class="muted">${places}</p>`:'');
+}
+
+$('#paste').onclick=()=>{
+  const raw=$('#pin').value.trim();
+  let r=null;
+  try{ if(raw.startsWith('PW1:')) r=unb64(raw.slice(4)); }catch{}
+  if(!r||!r.n||!r.iv||typeof r.iv!=='object'||r.e!==CUR.id){
+    $('#perr').textContent='Не получилось прочитать ответ. Вставьте строку целиком, она начинается с PW1:';
+    return;
+  }
+  const rs=load(CUR.id).filter(x=>!same(x.n,r.n));
+  rs.push(r);
+  LS.set('pw:'+CUR.id,rs);
+  $('#pin').value='';
+  $('#perr').textContent='';
+  renderDash();
+};
+
+function route(){
+  const h=location.hash;
+  if(h.startsWith('#e=')){
+    try{ const pub=unb64(h.slice(3)); mode('join'); setupJoin(pub); }
+    catch{ alert('Ссылка повреждена'); mode('org'); }
+  } else if(h.startsWith('#o=')){
+    const ev=LS.get('pwe:'+h.slice(3),null);
+    if(ev){ CUR=ev; mode('dash'); renderDash(); } else mode('org');
+  } else mode('org');
+}
+$('#base').value=SITE_URL.includes('USERNAME')?'':SITE_URL;
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>
