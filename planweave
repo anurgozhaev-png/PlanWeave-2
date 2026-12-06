@@ -1,0 +1,6 @@
+cd planweave
+git init -b main
+git add index.html .nojekyll README.md
+git commit -m "PlanWeave"
+git remote add origin https://github.com/anurgozhaev-png/PlanWeave-2.git
+git push -u origin main --force
